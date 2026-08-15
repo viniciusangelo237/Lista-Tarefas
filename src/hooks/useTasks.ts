@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Task, FilterStatus, SortOption, TaskStats, Priority } from '../types/task';
 import { taskService } from '../services';
+import { useAuth } from './useAuth';
 import { fireSuccessConfetti } from '../utils/confetti';
 import { parseDateString } from '../utils/dateUtils';
 
 export function useTasks() {
+  const { user, isGuest } = useAuth();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -33,7 +35,7 @@ export function useTasks() {
 
   useEffect(() => {
     loadTasks();
-  }, [loadTasks]);
+  }, [loadTasks, user?.id, isGuest]);
 
   // Criação de tarefa
   const addTask = async (taskData: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => {

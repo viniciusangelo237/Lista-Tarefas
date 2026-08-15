@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { TabType, Task } from './types/task';
 import { useTasks } from './hooks/useTasks';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { AuthPage } from './components/auth/AuthPage';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { QuickAddTask } from './components/tasks/QuickAddTask';
@@ -10,9 +12,10 @@ import { TaskModal } from './components/tasks/TaskModal';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { CalendarView } from './components/calendar/CalendarView';
 import { Toast } from './components/ui/Toast';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Loader2, CheckCircle2 } from 'lucide-react';
 
-export function App() {
+function MainApp() {
+  const { user, isGuest, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('tasks');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [taskToEdit, setTaskToEdit] = useState<Task | null>(null);
@@ -41,6 +44,26 @@ export function App() {
     duplicateTask,
     resetTasks,
   } = useTasks();
+
+  // Exibe tela de carregamento de autenticação
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-900 text-white p-4">
+        <div className="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 mb-4 animate-bounce">
+          <CheckCircle2 className="w-8 h-8 stroke-[2.3]" />
+        </div>
+        <div className="flex items-center gap-2 text-zinc-400 text-sm font-medium">
+          <Loader2 className="w-4 h-4 animate-spin text-indigo-400" />
+          <span>Carregando FlowTask...</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Se o usuário não está autenticado e não escolheu modo visitante, exibe a tela de login
+  if (!user && !isGuest) {
+    return <AuthPage />;
+  }
 
   const handleOpenNewModal = () => {
     setTaskToEdit(null);
@@ -75,13 +98,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    // Ação de logout / reset de visão
     setActiveTab('tasks');
-    setToastMessage({
-      id: Math.random().toString(),
-      text: 'Sessão finalizada com sucesso! Seus dados continuam salvos localmente.',
-      type: 'info',
-    });
   };
 
   return (
@@ -100,7 +117,11 @@ export function App() {
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-indigo-500/10 via-purple-500/5 to-transparent p-4 sm:p-5 rounded-3xl border border-indigo-100/80">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-zinc-900 tracking-tight flex items-center gap-2">
-              <span>Organize seu dia com foco</span>
+              <span>
+                {user?.fullName
+                  ? `Olá, ${user.fullName.split(' ')[0]}! Organize seu dia`
+                  : 'Organize seu dia com foco'}
+              </span>
               <Sparkles className="w-5 h-5 text-indigo-500 shrink-0" />
             </h1>
             <p className="text-xs sm:text-sm text-zinc-600 mt-1">
@@ -189,6 +210,14 @@ export function App() {
         onClose={() => setToastMessage(null)}
       />
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <MainApp />
+    </AuthProvider>
   );
 }
 

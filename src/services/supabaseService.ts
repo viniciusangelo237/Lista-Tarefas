@@ -2,6 +2,7 @@ import { Task } from '../types/task';
 import { ITaskService } from './taskService';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { localStorageTaskService } from './localStorageService';
+import { INITIAL_TASKS } from '../data/initialData';
 
 export class SupabaseTaskService implements ITaskService {
   async getTasks(): Promise<Task[]> {
@@ -28,6 +29,7 @@ export class SupabaseTaskService implements ITaskService {
       dueDate: row.due_date,
       completed: row.completed,
       completedAt: row.completed_at,
+      userId: row.user_id,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -38,6 +40,9 @@ export class SupabaseTaskService implements ITaskService {
       return localStorageTaskService.createTask(taskData);
     }
 
+    const { data: sessionData } = await supabase.auth.getSession();
+    const currentUserId = sessionData?.session?.user?.id || null;
+
     const { data, error } = await supabase
       .from('tasks')
       .insert({
@@ -47,6 +52,7 @@ export class SupabaseTaskService implements ITaskService {
         priority: taskData.priority,
         due_date: taskData.dueDate,
         completed: taskData.completed,
+        user_id: currentUserId,
       })
       .select()
       .single();
@@ -65,6 +71,7 @@ export class SupabaseTaskService implements ITaskService {
       dueDate: data.due_date,
       completed: data.completed,
       completedAt: data.completed_at,
+      userId: data.user_id,
       createdAt: data.created_at,
       updatedAt: data.updated_at,
     };
@@ -148,7 +155,50 @@ export class SupabaseTaskService implements ITaskService {
   }
 
   async resetToDefault(): Promise<Task[]> {
-    return localStorageTaskService.resetToDefault();
+    if (!isSupabaseConfigured || !supabase) {
+      return localStorageTaskService.resetToDefault();
+    }
+
+    try {
+      // Limpar tarefas existentes
+      await supabase.from('tasks').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+
+      const inserts = INITIAL_TASKS.map(task => ({
+        title: task.title,
+        description: task.description,
+        category: task.category,
+        priority: task.priority,
+        due_date: task.dueDate,
+        completed: task.completed,
+        completed_at: task.completedAt,
+      }));
+
+      const { data, error } = await supabase
+        .from('tasks')
+        .insert(inserts)
+        .select();
+
+      if (error || !data) {
+        console.error('Erro ao semear tarefas no Supabase:', error);
+        return this.getTasks();
+      }
+
+      return data.map(row => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        category: row.category,
+        priority: row.priority,
+        dueDate: row.due_date,
+        completed: row.completed,
+        completedAt: row.completed_at,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+      }));
+    } catch (err) {
+      console.error('Erro ao reiniciar tarefas no Supabase:', err);
+      return this.getTasks();
+    }
   }
 }
 

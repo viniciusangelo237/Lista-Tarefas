@@ -11,6 +11,7 @@ export interface Task {
   dueDate?: string; // Formato YYYY-MM-DD
   completed: boolean;
   completedAt?: string;
+  userId?: string;
   createdAt: string;
   updatedAt: string;
 }
